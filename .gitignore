@@ -1,0 +1,7 @@
+/target
+# local build setup (machine-specific paths); see .cargo/config.example.toml
+/.cargo/config.toml
+# built program and the user's own settings next to it
+/MW315.exe
+/mw315.json
+*.bak

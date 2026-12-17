@@ -1,0 +1,16 @@
+# Example local build setup for the GNU (llvm-mingw) toolchain, no Visual Studio needed.
+# Copy to .cargo/config.toml and adjust the paths to where you extracted llvm-mingw
+# (https://github.com/mstorsjo/llvm-mingw/releases, the *-ucrt-x86_64.zip build).
+#
+# With Visual Studio Build Tools installed you need none of this: `cargo build --release` works as is
+# (the exe is then built without its embedded icon).
+
+[build]
+target = "x86_64-pc-windows-gnullvm"
+
+[target.x86_64-pc-windows-gnullvm]
+linker = "C:/llvm-mingw/bin/x86_64-w64-mingw32-clang.exe"
+rustflags = ["-C", "dlltool=C:/llvm-mingw/bin/llvm-dlltool.exe"]
+
+[env]
+WINDRES = "C:/llvm-mingw/bin/x86_64-w64-mingw32-windres.exe"
