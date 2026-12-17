@@ -4,7 +4,9 @@ An open-source Windows app for the **MS Whisper MW-315** wireless mouse (MS Indu
 
 Written in Rust, with a dark UI built on [egui](https://github.com/emilk/egui).
 
-![MW-315 app](assets/screenshot.png)
+![MW-315 app: button settings](assets/screenshot.png)
+
+![Action ring settings](assets/action-ring.png)
 
 > [Srpski opis je ispod.](#srpski)
 
