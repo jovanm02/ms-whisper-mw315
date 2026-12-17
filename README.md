@@ -1,4 +1,4 @@
-# MS Whisper MW-315 — unofficial settings app
+# MS Whisper MW-315: unofficial settings app
 
 An open-source Windows app for the **MS Whisper MW-315** wireless mouse (MS Industrial), which ships without any vendor software.
 

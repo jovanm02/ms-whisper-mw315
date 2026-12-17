@@ -77,7 +77,7 @@ impl Tray {
         let opis = match b {
             -2 => "MW-315".to_string(),
             -1 => "MW-315 · miš ne odgovara (ugašen?)".to_string(),
-            b if b < 15 => format!("MW-315 · baterija {b} % – napuni miš!"),
+            b if b < 15 => format!("MW-315 · baterija {b} %, napuni miš!"),
             b => format!("MW-315 · baterija {b} %"),
         };
         let _ = i.set_tooltip(Some(opis));

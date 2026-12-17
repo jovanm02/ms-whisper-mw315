@@ -455,7 +455,7 @@ impl Aplikacija {
             let fill = if sjaj > 0.0 && !izabran { lerp_boja(fill, AKCENT_TAMNI, sjaj) } else { fill };
             painter.rect_filled(okvir, CornerRadius::same(6), fill);
             let (naslov, podnaslov) = match dugme {
-                Dugme::Dpi => ("DPI nivoi".to_string(), "1000 – 5000 · DPI dugme".to_string()),
+                Dugme::Dpi => ("DPI nivoi".to_string(), "1000-5000 · DPI dugme".to_string()),
                 Dugme::BocniTockic => (format!("Horizontalni skrol · {}", self.pod.skrol_horiz), "Bočni točkić".to_string()),
                 _ => (akcije::prikaz(&self.akcija_dugmeta(dugme)), dugme.naziv().to_string()),
             };
