@@ -1,6 +1,6 @@
 [package]
 name = "mw315-rs"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "Unofficial settings app for the MS Whisper MW-315 wireless mouse"
 license = "MIT"
@@ -9,14 +9,13 @@ repository = "https://github.com/jovanm02/ms-whisper-mw315"
 [dependencies]
 eframe = "0.38.1"
 fontdue = "0.9"
-hidapi = { version = "2.6.7", default-features = false, features = ["windows-native"] }
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
 rfd = "0.15"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 tiny-skia = { version = "0.11", default-features = false, features = ["std"] }
 tray-icon = "0.28.0"
-windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Input", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_Graphics_Gdi", "Win32_Security", "Win32_System_SystemInformation", "Win32_UI_HiDpi", "Win32_UI_Shell", "Win32_System_Com"] }
+windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Input", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_Security", "Win32_System_SystemInformation", "Win32_UI_HiDpi", "Win32_UI_Shell", "Win32_System_Com", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Properties"] }
 winreg = "0.56.0"
 
 [profile.release]

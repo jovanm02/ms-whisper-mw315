@@ -33,7 +33,7 @@ fn main() -> eframe::Result {
     unsafe {
         let _mutex = CreateMutexW(None, true, w!("MW315_Podesavanja_Rust"));
         if GetLastError() == ERROR_ALREADY_EXISTS {
-            if let Ok(h) = windows::Win32::UI::WindowsAndMessaging::FindWindowW(None, w!("MW-315")) {
+            if let Ok(h) = windows::Win32::UI::WindowsAndMessaging::FindWindowW(w!("Window Class"), w!("MW-315")) {
                 let _ = windows::Win32::UI::WindowsAndMessaging::ShowWindow(h, windows::Win32::UI::WindowsAndMessaging::SW_RESTORE);
                 let _ = windows::Win32::UI::WindowsAndMessaging::SetForegroundWindow(h);
             }
@@ -42,6 +42,7 @@ fn main() -> eframe::Result {
         std::mem::forget(_mutex);
     }
 
+    podesavanja::osvezi_autostart();
     let pod = podesavanja::Podesavanja::ucitaj();
     let mut mapa = HashMap::new();
     for (d, naziv) in &pod.dugmici {
@@ -67,6 +68,6 @@ fn main() -> eframe::Result {
     eframe::run_native(
         tray::NASLOV_PROZORA,
         opcije,
-        Box::new(move |cc| Ok(Box::new(ui::Aplikacija::nova(cc, deljeno, pod, baterija_tx)))),
+        Box::new(move |cc| Ok(Box::new(ui::Aplikacija::nova(cc, deljeno, pod, baterija_tx, sakriven)))),
     )
 }

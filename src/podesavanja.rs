@@ -134,6 +134,17 @@ pub fn autostart_ukljucen() -> bool {
     hkcu.open_subkey(RUN).and_then(|k| k.get_value::<String, _>("MW315")).is_ok()
 }
 
+/// Ako je autostart ukljucen sa neke druge lokacije (npr. pre instalacije), upisuje trenutni exe.
+pub fn osvezi_autostart() {
+    let hkcu = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER);
+    let Ok(k) = hkcu.open_subkey(RUN) else { return };
+    let Ok(stara) = k.get_value::<String, _>("MW315") else { return };
+    let exe = std::env::current_exe().unwrap_or_default();
+    if !stara.to_lowercase().contains(&exe.display().to_string().to_lowercase()) {
+        postavi_autostart(true);
+    }
+}
+
 pub fn postavi_autostart(da: bool) {
     let hkcu = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER);
     if let Ok((k, _)) = hkcu.create_subkey(RUN) {

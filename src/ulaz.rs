@@ -142,9 +142,9 @@ unsafe fn petlja() {
         });
 
         // Proba izgleda prstena bez pravog dugmeta: MW315_TEST_PRSTEN=<polje 0-7>
-        if let Ok(v) = std::env::var("MW315_TEST_PRSTEN") {
-            crate::prsten::otvori();
-            crate::prsten::proba_izbor(v.trim().parse().ok());
+        // (otvara se posle 3 s, na mestu gde je tada kursor)
+        if std::env::var("MW315_TEST_PRSTEN").is_ok() {
+            let _ = SetTimer(Some(hwnd), TAJMER_TEST, 3000, None);
         }
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
@@ -345,7 +345,9 @@ unsafe extern "system" fn kb_hook(code: i32, wparam: WPARAM, lparam: LPARAM) -> 
     unsafe {
         if code >= 0 {
             let k = &*(lparam.0 as *const KBDLLHOOKSTRUCT);
-            let pravi = (k.flags.0 & LLKHF_INJECTED.0) == 0;
+            // MW315_PROBA_TASTERI (samo debug build): simulirani tasteri se racunaju kao pravi, za testiranje.
+            let pravi = (k.flags.0 & LLKHF_INJECTED.0) == 0
+                || (cfg!(debug_assertions) && std::env::var_os("MW315_PROBA_TASTERI").is_some());
             if pravi && k.vkCode == 0x1B && crate::prsten::otvoren() {
                 // Esc zatvara prsten
                 if wparam.0 as u32 == WM_KEYDOWN {
@@ -400,6 +402,7 @@ fn obradi_taster(k: &KBDLLHOOKSTRUCT, poruka: u32) -> bool {
             if dd && dole && razmak <= PRAG_MS {
                 s.palac_aktivan = true;
                 d().pritisnuto(Dugme::Palac);
+                d().signal("Dugme: ispod palca".into());
                 izvrsi(s, Dugme::Palac, true);
                 return true;
             }
@@ -441,12 +444,13 @@ fn win_istekao() {
 // ------------------------------------------------------------------ Raw Input
 
 const TAJMER_RAW: usize = 0x4D57;
+const TAJMER_TEST: usize = 0x4D58;
 
 fn prijavi_raw(hwnd: HWND) {
-    let rid = [
-        RAWINPUTDEVICE { usUsagePage: 1, usUsage: 2, dwFlags: RIDEV_INPUTSINK, hwndTarget: hwnd },
-        RAWINPUTDEVICE { usUsagePage: 1, usUsage: 6, dwFlags: RIDEV_INPUTSINK, hwndTarget: hwnd },
-    ];
+    let rid = [RAWINPUTDEVICE { usUsagePage: 1, usUsage: 2, dwFlags: RIDEV_INPUTSINK, hwndTarget: hwnd }];
+    // Tastatura NE SME da bude prijavljena (winit je prijavi pri pokretanju): dok je nas prozor aktivan,
+    // Windows tada ne zove WH_KEYBOARD_LL hook ovog procesa, pa bi dugme ispod palca (Win+D) proslo mimo nas.
+    let bez_tastature = [RAWINPUTDEVICE { usUsagePage: 1, usUsage: 6, dwFlags: RIDEV_REMOVE, hwndTarget: HWND::default() }];
     unsafe {
         // Prijavi ponovo samo ako je neko drugi preuzeo mis.
         let mut n: u32 = 0;
@@ -457,8 +461,11 @@ fn prijavi_raw(hwnd: HWND) {
             GetRegisteredRawInputDevices(Some(lista.as_mut_ptr()), &mut n, vel);
         }
         let nase = |u: u16| lista.iter().any(|r| r.usUsagePage == 1 && r.usUsage == u && r.hwndTarget == hwnd && r.dwFlags.0 & RIDEV_INPUTSINK.0 != 0);
-        if !(nase(2) && nase(6)) {
+        if !nase(2) {
             let _ = RegisterRawInputDevices(&rid, vel);
+        }
+        if lista.iter().any(|r| r.usUsagePage == 1 && r.usUsage == 6) {
+            let _ = RegisterRawInputDevices(&bez_tastature, vel);
         }
     }
 }
@@ -467,6 +474,12 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
     unsafe {
         if msg == WM_INPUT {
             obradi_raw(HRAWINPUT(lparam.0 as _));
+        } else if msg == WM_TIMER && wparam.0 == TAJMER_TEST {
+            let _ = KillTimer(Some(hwnd), TAJMER_TEST);
+            crate::prsten::otvori();
+            let polje = std::env::var("MW315_TEST_PRSTEN").ok().and_then(|v| v.trim().parse().ok());
+            crate::prsten::proba_izbor(polje);
+            return LRESULT(0);
         } else if msg == WM_TIMER && wparam.0 == TAJMER_RAW {
             prijavi_raw(hwnd);
             return LRESULT(0);
@@ -521,11 +534,6 @@ fn obradi_raw(h: HRAWINPUT) {
             if deljeno.meri.load(Relaxed) && flags & 1 == 0 {
                 deljeno.meri_x.fetch_add(i32_na(12) as i64, Relaxed);
                 deljeno.meri_y.fetch_add(i32_na(16) as i64, Relaxed);
-            }
-        } else if zaglavlje.dwType == RIM_TYPEKEYBOARD.0 {
-            let (fl, vk) = (u16_na(2), u16_na(6));
-            if fl & 1 == 0 {
-                d().signal(format!("Taster sa miša: vk 0x{vk:02X}"));
             }
         }
     }

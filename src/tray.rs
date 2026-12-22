@@ -4,7 +4,7 @@ use eframe::egui;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use tray_icon::menu::{Menu, MenuEvent, MenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
-use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, SetForegroundWindow, ShowWindow, SW_RESTORE, SW_SHOW};
+use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, SetForegroundWindow, ShowWindow, SW_HIDE, SW_RESTORE, SW_SHOW};
 use windows::core::w;
 
 pub const NASLOV_PROZORA: &str = "MW-315";
@@ -18,6 +18,30 @@ pub struct Tray {
     ikona: Option<TrayIcon>,
 }
 
+/// Sakriva glavni prozor (ostaje samo ikonica pored sata).
+/// winit pamti vidljivost i preskace `Visible(false)` ako misli da je prozor vec skriven, a to se desi
+/// kad je program krenuo sa --tray pa ga je prikazala druga kopija (Start meni). Zato se sakriva i direktno.
+pub fn sakrij_prozor(ctx: &egui::Context) {
+    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+    unsafe {
+        if let Ok(h) = FindWindowW(w!("Window Class"), w!("MW-315")) {
+            let _ = ShowWindow(h, SW_HIDE);
+        }
+    }
+}
+
+/// Pokretanje sa --tray: eframe uvek prikaze prozor posle prvog kadra, pa se taj prvi kadar
+/// "prekrije" (DWM cloak) da ne bljesne, a u drugom kadru se prozor stvarno sakrije.
+pub fn prekrij_prozor(da: bool) {
+    use windows::Win32::Graphics::Dwm::{DWMWA_CLOAK, DwmSetWindowAttribute};
+    let v = i32::from(da);
+    unsafe {
+        if let Ok(h) = FindWindowW(w!("Window Class"), w!("MW-315")) {
+            let _ = DwmSetWindowAttribute(h, DWMWA_CLOAK, &v as *const i32 as *const _, size_of::<i32>() as u32);
+        }
+    }
+}
+
 /// Prikazuje (i vraca u prvi plan) glavni prozor.
 pub fn prikazi_prozor(ctx: &egui::Context) {
     ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
@@ -25,7 +49,7 @@ pub fn prikazi_prozor(ctx: &egui::Context) {
     ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
     ctx.request_repaint();
     unsafe {
-        if let Ok(h) = FindWindowW(None, w!("MW-315")) {
+        if let Ok(h) = FindWindowW(w!("Window Class"), w!("MW-315")) {
             let _ = ShowWindow(h, SW_SHOW);
             let _ = ShowWindow(h, SW_RESTORE);
             let _ = SetForegroundWindow(h);
@@ -75,8 +99,7 @@ impl Tray {
         let Some(i) = &self.ikona else { return };
         let _ = i.set_icon(Some(nacrtaj(b)));
         let opis = match b {
-            -2 => "MW-315".to_string(),
-            -1 => "MW-315 · miš ne odgovara (ugašen?)".to_string(),
+            b if b < 0 => "MW-315".to_string(),
             b if b < 15 => format!("MW-315 · baterija {b} %, napuni miš!"),
             b => format!("MW-315 · baterija {b} %"),
         };

@@ -64,6 +64,8 @@ pub struct Aplikacija {
     baterija_tx: Sender<()>,
     tray: tray::Tray,
     prikazana_baterija: i32,
+    /// 2 = prvi kadar, 1 = drugi kadar, 0 = gotovo (ili obicno pokretanje)
+    sakrij_na_startu: u8,
     meri_cm: f32,
     programi: Option<Vec<(String, String)>>,
     pretraga_programa: String,
@@ -72,7 +74,7 @@ pub struct Aplikacija {
 }
 
 impl Aplikacija {
-    pub fn nova(cc: &eframe::CreationContext<'_>, deljeno: Arc<Deljeno>, pod: Podesavanja, baterija_tx: Sender<()>) -> Self {
+    pub fn nova(cc: &eframe::CreationContext<'_>, deljeno: Arc<Deljeno>, pod: Podesavanja, baterija_tx: Sender<()>, sakriven: bool) -> Self {
         let ctx = &cc.egui_ctx;
         postavi_temu(ctx);
         crate::programi::com();
@@ -93,6 +95,7 @@ impl Aplikacija {
             baterija_tx,
             tray,
             prikazana_baterija: -3,
+            sakrij_na_startu: if sakriven { 2 } else { 0 },
             meri_cm: 10.0,
             programi: None,
             pretraga_programa: String::new(),
@@ -485,11 +488,10 @@ impl Aplikacija {
 
     fn znacka_baterije(&self, ui: &mut egui::Ui, levo_sredina: Pos2) {
         let b = self.deljeno.baterija.load(Relaxed);
-        let (tekst, boja) = match b {
-            -2 => ("…".to_string(), SIVI),
-            -1 => ("miš ne odgovara".to_string(), SIVI),
-            b => (format!("{b}%"), boja_baterije(b)),
-        };
+        if b < 0 {
+            return; // baterija se zna samo preko Bluetooth-a
+        }
+        let (tekst, boja) = (format!("{b}%"), boja_baterije(b));
         let painter = ui.painter();
         let galija = painter.layout_no_wrap(tekst, bold(17.0), boja);
         let sir = galija.size().x + 64.0;
@@ -505,7 +507,7 @@ impl Aplikacija {
             let w = (telo.width() - 5.0) * (b as f32 / 100.0);
             painter.rect_filled(Rect::from_min_size(telo.min + Vec2::splat(2.5), Vec2::new(w, telo.height() - 5.0)), CornerRadius::same(1), boja);
         }
-        let odg = ui.interact(okvir, ui.scope_id().with("baterija"), Sense::click()).on_hover_text("Klikni da ponovo očitaš bateriju");
+        let odg = ui.interact(okvir, ui.scope_id().with("baterija"), Sense::click()).on_hover_text("Baterija preko Bluetooth-a. Klikni da ponovo očitaš.");
         if odg.clicked() {
             let _ = self.baterija_tx.send(());
         }
@@ -656,7 +658,7 @@ impl Aplikacija {
                 ui.add_space(16.0);
                 kartica(ui, "O mišu", |ui| {
                     let b = self.deljeno.baterija.load(Relaxed);
-                    let bat = if b > 0 { format!("{b} %") } else { "nije poznata".into() };
+                    let bat = if b >= 0 { format!("{b} %") } else { "vidi se samo preko Bluetooth-a".into() };
                     for (k, v) in [
                         ("Model", "MS Whisper MW-315".to_string()),
                         ("Prijemnik", "HS6209, USB 276D:1902".to_string()),
@@ -677,10 +679,24 @@ impl Aplikacija {
 
 impl eframe::App for Aplikacija {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // Pokretanje u pozadini (--tray), vidi tray::prekrij_prozor
+        match self.sakrij_na_startu {
+            2 => {
+                tray::prekrij_prozor(true);
+                self.sakrij_na_startu = 1;
+                ctx.request_repaint();
+            }
+            1 => {
+                tray::sakrij_prozor(ctx);
+                tray::prekrij_prozor(false);
+                self.sakrij_na_startu = 0;
+            }
+            _ => {}
+        }
         // Zatvaranje prozora = sakrij u tray
         if ctx.input(|i| i.viewport().close_requested()) && !tray::izlaz_zatrazen() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            tray::sakrij_prozor(ctx);
         }
         let b = self.deljeno.baterija.load(Relaxed);
         if b != self.prikazana_baterija {
